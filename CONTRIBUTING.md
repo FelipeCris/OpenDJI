@@ -147,4 +147,16 @@ AI agents are welcome contributors under the same rules, plus:
    authorization for that action.
 3. **Delegate with a contract:** a scoped task, expected outputs and the rules in this file. Parallel
    agents work in separate worktrees or branches so their PRs stay independent.
-4. **Disclose AI assistance** in the PR description or a `Co-Authored-By` trailer.
+4. **Agents document and commit incrementally, never only at the end.** An agent can be stopped at
+   any time (quota, crash, a safety filter), and work that only exists in its context is lost.
+   - Keep a progress log per agent or task (one file each, so parallel agents never edit the same
+     file). Update it at every finding, failure or decision, with status badges and evidence.
+   - Commit after every logical step (code unit, test, finding). Never leave more than one step
+     uncommitted. `wip(<scope>): …` commits on the agent's branch are fine; their body states what
+     works and what does not. Squash or clean them before opening the PR if needed.
+   - Stage only the agent's own files (`git add <paths>`, never `-A`).
+   - The reviewer checks that the commits and the log exist, not just the final report.
+   - If an agent cannot finish (for example a safety filter blocks the topic), leave a handoff
+     (status, sources, remaining deliverables, rules) so a human or another tool can pick it up. Do not
+     retry the same content reworded.
+5. **Disclose AI assistance** in the PR description or a `Co-Authored-By` trailer.
