@@ -23,6 +23,9 @@ void odji_menu_test_reset(void);
 int  odji_menu_test_ntargets(void);
 const char *odji_menu_test_select(const char *buildprop);
 int  odji_menu_test_use_target(const char *buildprop);
+int  odji_menu_test_strict(void);
+void *odji_menu_test_legacy_ds_vmt(void);
+void *odji_menu_test_action_id(void);
 void odji_menu_test_set_classes(void *item_vmt, void *action_vmt);
 int  odji_menu_test_wrap(void *ds);
 int  odji_menu_test_prepare(void *ds);
@@ -147,6 +150,9 @@ static void test_gate(void)
 {
     assert(odji_menu_test_ntargets() == 3);
     assert(strcmp(odji_menu_test_select(N3_PROP), "N3 01.00.0900") == 0);
+    /* N3 keeps the upstream gate: a substring search of build.prop. */
+    assert(strcmp(odji_menu_test_select("ro.build.version.incremental=290241\n"),
+                  "N3 01.00.0900") == 0);
     assert(strcmp(odji_menu_test_select(G3_1400_PROP), "G3 01.00.1400") == 0);
     assert(strcmp(odji_menu_test_select(G3_1600_PROP), "G3 01.00.1600") == 0);
     /* Fail closed: unknown build, prefix collision, wrong/missing device. */
@@ -190,33 +196,56 @@ static void test_identity(const char *prop)
     assert(!odji_menu_test_check_slots(p[0], p[1], p[2], vm));
 }
 
+/* N3 0900 must behave exactly like upstream c140dbf. */
 static void test_n3_legacy(void)
 {
     init_objects();
     odji_menu_test_reset();
     assert(odji_menu_test_use_target(N3_PROP));
+    assert(!odji_menu_test_strict());
     odji_menu_test_set_newstr(fake_str);
     struct fake_ds ds = { ds_vmt };
     assert(odji_menu_test_wrap(&ds));
-    assert(ds.vmt != ds_vmt && ds.vmt[DS_SIZE] != (void *)fake_size);
-    assert(ds.vmt[2] == xobject_vmt);             /* legacy: header kept */
+    /* One shared static vtable copy; header copied verbatim. */
+    assert(ds.vmt == (void **)odji_menu_test_legacy_ds_vmt());
+    assert(ds.vmt[DS_SIZE] != (void *)fake_size);
+    assert(ds.vmt[2] == xobject_vmt);
 
-    assert(odji_menu_test_wrap_size(&ds) == 4);   /* not ready: no row */
+    /* Upstream row counting: +1 as soon as the data source is wrapped, and
+     * index 0 falls back to the first stock row until the item is ready. */
+    assert(odji_menu_test_wrap_size(&ds) == 5);
+    assert(odji_menu_test_wrap_at(&ds, 0) == &rows[0]);
+    assert(odji_menu_test_wrap_at(&ds, 1) == &rows[0]);
+
     assert(odji_menu_test_prepare(&ds) == 1);
-    unsigned long *d = (unsigned long *)odji_menu_test_item();
-    assert(d[0] == (unsigned long)item_vmt);      /* template = row 0 */
+    unsigned char *item = odji_menu_test_item();
+    unsigned long *d = (unsigned long *)item;
+    /* Template = row 0 (no type check), 256-byte row clone. */
+    assert(d[0] == (unsigned long)item_vmt);
+    assert(memcmp(item + 8 * 18, (unsigned char *)&rows[0] + 8 * 18,
+                  256 - 8 * 18) == 0);
     assert(strcmp((const char *)d[16], "ODJI") == 0);
     assert(strcmp((const char *)d[17], "Mods") == 0);
     assert(d[5] == 0x1234);
+    /* 64-byte action clone; slot object = the private int, method = ours. */
     unsigned long *a = (unsigned long *)d[4];
     assert(a == odji_menu_test_action());
+    assert(a[0] == (unsigned long)other_value_vmt);
+    assert(memcmp((unsigned char *)a + 48, (unsigned char *)&values[0] + 48, 16) == 0);
+    assert(a[4] == (unsigned long)odji_menu_test_action_id());
     assert(a[5] == (unsigned long)odji_menu_test_action_fn());
-    assert(a[4] != 0 && a[4] != (unsigned long)d);   /* N3: private id */
 
     assert(odji_menu_test_wrap_size(&ds) == 5);
-    assert(odji_menu_test_wrap_at(&ds, 0) == d);
+    assert(odji_menu_test_wrap_at(&ds, 0) == item);
     assert(odji_menu_test_wrap_at(&ds, 1) == &rows[0]);
     assert(odji_menu_test_wrap_at(&ds, 4) == &rows[3]);
+
+    /* Upstream: a second data source re-fills the same shared copy, so both
+     * objects now point at one table holding the second class's methods. */
+    struct fake_ds ds2 = { ds2_vmt };
+    assert(odji_menu_test_wrap(&ds2));
+    assert(ds2.vmt == ds.vmt);
+    assert(odji_menu_test_wrap_size(&ds2) == 3);
 }
 
 static void test_g3_strict(const char *prop)
@@ -294,10 +323,12 @@ static void test_reload_hook(const char *prop, int strict)
     assert(stock_reload_calls == 1);
     assert(odji_menu_test_wrap_size(&ds) == 5);
     if (strict) {
+        assert(odji_menu_test_strict());
         /* G3: never CoreVerticalList_OnSetNoOfItems, no extra Postreload. */
         assert(setnoi_calls == 0);
         assert(post_calls == 1);
     } else {
+        /* N3 (upstream): set_noi(menu, 0) + one extra Postreload. */
         assert(setnoi_calls == 1);
         assert(post_calls == 2);
     }
@@ -323,6 +354,6 @@ int main(void)
     assert(strcmp(odji_menu_test_next_cmd(&ci), "close") == 0);
     assert(strcmp(odji_menu_test_next_cmd(&ci), "analog") == 0);
 
-    printf("test_menu_inject: OK (gate, G3 identity, N3 legacy, G3 strict, reload hook, command cycle)\n");
+    printf("test_menu_inject: OK (gate, G3 identity, N3 upstream-identical, G3 strict, reload hook, command cycle)\n");
     return 0;
 }

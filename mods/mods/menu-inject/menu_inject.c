@@ -160,6 +160,16 @@ static void m_zero(void *dst, long n)
 }
 
 
+static int s_contains(const char *hay, const char *needle)
+{
+    for (int i = 0; hay[i]; i++) {
+        int j = 0;
+        while (needle[j] && hay[i + j] == needle[j]) j++;
+        if (!needle[j]) return 1;
+    }
+    return 0;
+}
+
 static int s_eq(const char *a, const char *b)
 {
     while (*a && *a == *b) { a++; b++; }
@@ -277,6 +287,8 @@ struct mi_target {
     const char *name;
     const char *device;        /* ro.product.device; 0 = not checked       */
     const char *incremental;   /* ro.build.version.incremental             */
+    /* N3: upstream gate, a plain substring search of build.prop. */
+    const char *legacy_needle;
     int lookup;
     /* strict (G3): exact clone sizes, typed template row, row clone as the
      * slot object, no CoreVerticalList rebuild after Reload, main menu only. */
@@ -298,6 +310,7 @@ struct mi_target {
 static const struct mi_target MI_TARGETS[] = {
     {
         .name = "N3 01.00.0900", .device = 0, .incremental = "29024",
+        .legacy_needle = "ro.build.version.incremental=29024",
         .lookup = MI_LOOKUP_GOT, .strict = 0,
         .got_main = 0x6316bf0UL, .got_more = 0x6319460UL,
         .item_size = 256, .action_size = 64,
@@ -362,12 +375,18 @@ static int prop_value(const char *buf, const char *key, char *out, int outsz)
 static const struct mi_target *mi_select_target(const char *buildprop)
 {
     char inc[32], dev[64];
+    /* N3: same check as upstream c140dbf. */
+    for (int i = 0; i < MI_NTARGETS; i++)
+        if (MI_TARGETS[i].legacy_needle &&
+            s_contains(buildprop, MI_TARGETS[i].legacy_needle))
+            return &MI_TARGETS[i];
+    /* G3: exact "key=value" lines. */
     if (!prop_value(buildprop, "ro.build.version.incremental", inc, sizeof inc))
         return 0;
     int has_dev = prop_value(buildprop, "ro.product.device", dev, sizeof dev);
     for (int i = 0; i < MI_NTARGETS; i++) {
         const struct mi_target *t = &MI_TARGETS[i];
-        if (!s_eq(inc, t->incremental)) continue;
+        if (t->legacy_needle || !s_eq(inc, t->incremental)) continue;
         if (t->device && (!has_dev || !s_eq(dev, t->device))) continue;
         return t;
     }
@@ -488,10 +507,153 @@ static int ew_is_a(const void *obj, const void *cls)
     return 0;
 }
 
+/* ======================================================================
+ * N3 0900 path — kept textually identical to upstream c140dbf (no N3
+ * device or binary was available to re-verify it; see
+ * findings/mods-and-ui/g3-menu-inject.md "Notes for N3 maintainers").
+ * ==================================================================== */
+
+static void *g_ds;
+static void *g_ds_vmt[32];
+static fn_size g_orig_size;
+static fn_at g_orig_at;
+static int g_wrapped;
+
+static int patch_ds(void *ds)
+{
+    if (!ds) return 0;
+    void **v = *(void ***)ds;
+    if (!v) return 0;
+    if (v[DS_SIZE] == (void *)0) return 0;
+
+    g_orig_size = (fn_size)v[DS_SIZE];
+    g_orig_at = (fn_at)v[DS_AT];
+    if (!g_orig_size || !g_orig_at) return 0;
+
+    for (int i = 0; i < 32; i++) g_ds_vmt[i] = v[i];
+    g_ds_vmt[DS_SIZE] = (void *)0; /* set below after wrap functions exist */
+    g_ds_vmt[DS_AT] = (void *)0;
+    g_ds = ds;
+    return 1;
+}
+
 /* ---- data-source wrapper ---------------------------------------------- */
 
-/* One private vtable copy per data-source class, so two menus with data
- * sources of different classes never share (and mix) original methods. */
+static int wrap_size(void *ds)
+{
+    if (!g_orig_size) return 0;
+    if (ds == g_ds) return g_orig_size(ds) + 1;
+    return g_orig_size(ds);
+}
+
+static void *wrap_at(void *ds, int index)
+{
+    if (!g_orig_at) return 0;
+    if (ds == g_ds) {
+        if (index == 0) return g_item_ready ? g_item : g_orig_at(ds, 0);
+        return g_orig_at(ds, index - 1);
+    }
+    return g_orig_at(ds, index);
+}
+
+static void install_wrap(void *ds)
+{
+    g_ds_vmt[DS_SIZE] = (void *)wrap_size;
+    g_ds_vmt[DS_AT] = (void *)wrap_at;
+    *(void ***)ds = g_ds_vmt;   /* the data-source object itself is writable */
+    g_wrapped = 1;
+    log_line("data source wrapped");
+}
+
+/* ---- item construction ------------------------------------------------- */
+
+/* The single ODJI row cycles through the host action hub commands. The host
+ * daemon (mods/host/menu_actions.py) executes each and consumes the file. */
+static const char *const MENU_CYCLE[] = {"analog", "open", "capture", "status", "close"};
+static int g_cycle;
+
+static const char *menu_next_cmd(int *idx)
+{
+    int n = (int)(sizeof MENU_CYCLE / sizeof MENU_CYCLE[0]);
+    if (*idx < 0) *idx = 0;
+    const char *c = MENU_CYCLE[*idx % n];
+    *idx = (*idx + 1) % n;
+    return c;
+}
+
+static void menu_action(void *obj)
+{
+    (void)obj;
+    write_cmd(menu_next_cmd(&g_cycle));
+}
+
+static int prepare_item(void *ds)
+{
+    if (!g_new_str || !g_orig_size || !g_orig_at) return 0;
+    int n = g_orig_size(ds);
+    if (n < 1) return 0;
+    /* Use the first (always-enabled) stock row as the item template, as the
+     * E420Z menuinject does; the Settings row is only an icon source. */
+    int ti = 0;
+    void *tmpl = g_orig_at(ds, ti);
+    if (!tmpl) return 0;
+
+    unsigned long *tp = (unsigned long *)tmpl;
+
+    /* 64-byte action clone; [4]=object, [5]=method. */
+    if (tp[4]) m_copy(g_act, (void *)tp[4], sizeof g_act);
+    else m_zero(g_act, sizeof g_act);
+    ((unsigned long *)g_act)[4] = (unsigned long)&g_action_id;
+    ((unsigned long *)g_act)[5] = (unsigned long)menu_action;
+
+    /* 256-byte item clone; [4]=action, [5]=icon, [16]=title, [17]=subtitle. */
+    m_copy(g_item, tmpl, sizeof g_item);
+    unsigned long *d = (unsigned long *)g_item;
+    d[4] = (unsigned long)g_act;
+    if (tp[5]) d[5] = tp[5];
+    void *title = g_new_str("ODJI");
+    void *sub = g_new_str("Mods");
+    if (!title) return 0;
+    d[16] = (unsigned long)title;
+    d[17] = sub ? (unsigned long)sub : 0;
+    g_item_ready = 1;
+    log_line("item ready");
+    return 1;
+}
+
+/* ---- Reload / Dismiss hooks ------------------------------------------- */
+
+static void hook_reload(void *self)
+{
+    void *ds = *(void **)((char *)self + DS_OFFSET);
+    if (ds) {
+        if (!g_wrapped || ds != g_ds) {
+            if (patch_ds(ds)) install_wrap(ds);
+        }
+        if (g_wrapped && ds == g_ds) prepare_item(ds);
+    }
+
+    if (g_orig_reload) g_orig_reload(self);
+
+    if (ds && g_wrapped) {
+        if (g_set_noi) g_set_noi(self, 0);
+        void **v = *(void ***)self;
+        if (v && v[SLOT_POST])
+            ((fn_voidp)v[SLOT_POST])(self);
+    }
+}
+
+static void hook_dismiss(void *self)
+{
+    if (g_orig_dismiss) g_orig_dismiss(self);
+}
+
+/* ======================================================================
+ * Goggles 3 1400/1600 path ("strict"): separate code, separate state.
+ * ==================================================================== */
+
+/* One private vtable copy per data-source class, so two data sources of
+ * different classes never share (and mix) original methods. */
 #define MI_DS_SLOTS        32
 #define MI_MAX_DS_CLASSES  4
 
@@ -504,7 +666,7 @@ struct mi_ds_class {
 
 static struct mi_ds_class g_dsc[MI_MAX_DS_CLASSES];
 static int g_ndsc;
-static void *g_ds;   /* data source that currently gets the ODJI row */
+static void *g_ds_g3;   /* data source that currently gets the ODJI row */
 
 static struct mi_ds_class *ds_class_of(void *ds)
 {
@@ -514,10 +676,28 @@ static struct mi_ds_class *ds_class_of(void *ds)
     return 0;
 }
 
-static int wrap_size(void *ds);
-static void *wrap_at(void *ds, int index);
+/* The extra row is only counted once it has been built. */
+static int wrap_size_g3(void *ds)
+{
+    struct mi_ds_class *c = ds_class_of(ds);
+    if (!c) return 0;
+    int n = c->size(ds);
+    if (ds == g_ds_g3 && g_item_ready) n++;
+    return n;
+}
 
-static int wrap_ds(void *ds)
+static void *wrap_at_g3(void *ds, int index)
+{
+    struct mi_ds_class *c = ds_class_of(ds);
+    if (!c) return 0;
+    if (ds == g_ds_g3 && g_item_ready) {
+        if (index == 0) return g_item;
+        index--;
+    }
+    return c->at(ds, index);
+}
+
+static int wrap_ds_g3(void *ds)
 {
     if (!ds) return 0;
     void **v = *(void ***)ds;
@@ -538,12 +718,11 @@ static int wrap_ds(void *ds)
         c->orig = v;
         c->size = (fn_size)v[DS_SIZE];
         c->at = (fn_at)v[DS_AT];
-        c->copy[DS_SIZE] = (void *)wrap_size;
-        c->copy[DS_AT] = (void *)wrap_at;
-        /* G3: make the copy a "subclass" of the real class, so
+        c->copy[DS_SIZE] = (void *)wrap_size_g3;
+        c->copy[DS_AT] = (void *)wrap_at_g3;
+        /* Make the copy a "subclass" of the real class, so
          * EwCastObject(ds, <its own class>) still succeeds. */
-        if (g_target && g_target->strict)
-            c->copy[EW_VMT_ANCESTOR] = (void *)v;
+        c->copy[EW_VMT_ANCESTOR] = (void *)v;
         g_ndsc++;
     }
     *(void ***)ds = c->copy;   /* the data-source object itself is writable */
@@ -551,53 +730,9 @@ static int wrap_ds(void *ds)
     return 1;
 }
 
-static int wrap_size(void *ds)
-{
-    struct mi_ds_class *c = ds_class_of(ds);
-    if (!c) return 0;
-    int n = c->size(ds);
-    if (ds == g_ds && g_item_ready) n++;
-    return n;
-}
-
-static void *wrap_at(void *ds, int index)
-{
-    struct mi_ds_class *c = ds_class_of(ds);
-    if (!c) return 0;
-    if (ds == g_ds && g_item_ready) {
-        if (index == 0) return g_item;
-        index--;
-    }
-    return c->at(ds, index);
-}
-
-/* ---- item construction ------------------------------------------------- */
-
-/* The single ODJI row cycles through the host action hub commands. The host
- * daemon (mods/host/menu_actions.py) executes each and consumes the file. */
-static const char *const MENU_CYCLE[] = {"analog", "open", "capture", "status", "close"};
-static int g_cycle;
-
-static const char *menu_next_cmd(int *idx)
-{
-    int n = (int)(sizeof MENU_CYCLE / sizeof MENU_CYCLE[0]);
-    if (*idx < 0) *idx = 0;
-    const char *c = MENU_CYCLE[*idx % n];
-    *idx = (*idx + 1) % n;
-    return c;
-}
-
-/* EW slot method: EwSignal(slot, sender) calls method(object, sender). */
-static void menu_action(void *obj, void *sender)
-{
-    (void)obj;
-    (void)sender;
-    write_cmd(menu_next_cmd(&g_cycle));
-}
-
-/* G3: first stock row that is a MxBindableMenuItemData whose value is a
+/* First stock row that is a MxBindableMenuItemData whose value is a
  * MxBindableMenuItemActionValue. */
-static void *find_template(struct mi_ds_class *c, void *ds)
+static void *find_template_g3(struct mi_ds_class *c, void *ds)
 {
     int n = c->size(ds);
     for (int i = 0; i < n && i < 64; i++) {
@@ -609,45 +744,33 @@ static void *find_template(struct mi_ds_class *c, void *ds)
     return 0;
 }
 
-static int prepare_item(void *ds)
+static int prepare_item_g3(void *ds)
 {
     struct mi_ds_class *c = ds_class_of(ds);
     g_item_ready = 0;
     if (!g_new_str || !c || !g_target) return 0;
-    int strict = g_target->strict;
 
-    void *tmpl;
-    if (strict) {
-        tmpl = find_template(c, ds);
-        if (!tmpl) {
-            log_line("no action-row template; row not inserted");
-            return 0;
-        }
-    } else {
-        /* N3: the first (always-enabled) stock row is the template, as the
-         * E420Z menuinject does. */
-        if (c->size(ds) < 1) return 0;
-        tmpl = c->at(ds, 0);
-        if (!tmpl) return 0;
+    void *tmpl = find_template_g3(c, ds);
+    if (!tmpl) {
+        log_line("no action-row template; row not inserted");
+        return 0;
     }
 
     unsigned long *tp = (unsigned long *)tmpl;
     m_zero(g_act, sizeof g_act);
     m_zero(g_item, sizeof g_item);
 
-    /* Action clone; [4]=object, [5]=method. */
-    if (tp[ITEM_VALUE]) m_copy(g_act, (void *)tp[ITEM_VALUE], g_target->action_size);
+    /* Exact clones (152 B row, 48 B action). The slot object must be a
+     * well-formed EW object (the GC writes obj+8 while marking), so the row
+     * clone is used instead of a bare int. */
+    m_copy(g_act, (void *)tp[ITEM_VALUE], g_target->action_size);
     unsigned long *a = (unsigned long *)g_act;
-    /* G3: the slot object must be a well-formed EW object (the GC writes
-     * obj+8 while marking), so use the row clone instead of a bare int. */
-    a[ACT_SLOT_OBJ] = strict ? (unsigned long)g_item : (unsigned long)&g_action_id;
+    a[ACT_SLOT_OBJ] = (unsigned long)g_item;
     a[ACT_SLOT_FN] = (unsigned long)menu_action;
 
-    /* Row clone; [4]=action, [5]=icon, [16]=title, [17]=subtitle. */
     m_copy(g_item, tmpl, g_target->item_size);
     unsigned long *d = (unsigned long *)g_item;
     d[ITEM_VALUE] = (unsigned long)g_act;
-    if (tp[ITEM_ICON]) d[ITEM_ICON] = tp[ITEM_ICON];
     void *title = g_new_str("ODJI");
     void *sub = g_new_str("Mods");
     if (!title) return 0;
@@ -658,35 +781,18 @@ static int prepare_item(void *ds)
     return 1;
 }
 
-/* ---- Reload / Dismiss hooks ------------------------------------------- */
-
-static void hook_reload(void *self)
+/* No post-Reload rebuild on G3: the stock Reload already tail-calls
+ * Postreload (slot 60), and MxBindableMenu is not a CoreVerticalList, so
+ * CoreVerticalList_OnSetNoOfItems(self, 0) would write unrelated fields of
+ * the menu object. */
+static void hook_reload_g3(void *self)
 {
     void *ds = *(void **)((char *)self + DS_OFFSET);
-    int wrapped = 0;
-    if (ds && wrap_ds(ds)) {
-        g_ds = ds;
-        prepare_item(ds);
-        wrapped = 1;
+    if (ds && wrap_ds_g3(ds)) {
+        g_ds_g3 = ds;
+        prepare_item_g3(ds);
     }
-
     if (g_orig_reload) g_orig_reload(self);
-
-    /* N3 only: force the list rebuild. On G3 the stock Reload already
-     * tail-calls Postreload (slot 60), and MxBindableMenu is not a
-     * CoreVerticalList, so CoreVerticalList_OnSetNoOfItems(self, 0) would
-     * write unrelated fields of the menu object. */
-    if (wrapped && g_target && !g_target->strict) {
-        if (g_set_noi) g_set_noi(self, 0);
-        void **v = *(void ***)self;
-        if (v && v[SLOT_POST])
-            ((fn_voidp)v[SLOT_POST])(self);
-    }
-}
-
-static void hook_dismiss(void *self)
-{
-    if (g_orig_dismiss) g_orig_dismiss(self);
 }
 
 static int patch_menu(void *vmt, const char *name, int *patched)
@@ -694,7 +800,9 @@ static int patch_menu(void *vmt, const char *name, int *patched)
     if (!vmt || *patched) return 0;
     void **v = (void **)vmt;
     log_kv(name, (unsigned long)vmt);
-    int r = patch_slot(v, SLOT_RELOAD, (void *)hook_reload, (void **)&g_orig_reload);
+    void *hook = (g_target && g_target->strict) ? (void *)hook_reload_g3
+                                                : (void *)hook_reload;
+    int r = patch_slot(v, SLOT_RELOAD, hook, (void **)&g_orig_reload);
     int d = patch_slot(v, SLOT_DISMISS, (void *)hook_dismiss, (void **)&g_orig_dismiss);
     log_kv("reload=", (unsigned long)r);
     log_kv("dismiss=", (unsigned long)d);
@@ -918,12 +1026,16 @@ int natartos_mod_register(void *(*loader_dlsym)(void *, const char *))
 
 /* ---- host-test hooks --------------------------------------------------- */
 #ifdef ODJI_MENU_TEST
+static int test_strict(void) { return g_target && g_target->strict; }
 void odji_menu_test_reset(void)
 {
-    g_ds = 0; g_ndsc = 0; g_item_ready = 0; g_target = 0;
+    g_ds = 0; g_wrapped = 0; g_orig_size = 0; g_orig_at = 0;
+    m_zero(g_ds_vmt, sizeof g_ds_vmt);
+    g_ds_g3 = 0; g_ndsc = 0; m_zero(g_dsc, sizeof g_dsc);
+    g_item_ready = 0; g_target = 0;
     g_new_str = 0; g_set_noi = 0; g_orig_reload = 0;
     g_vmt_item = 0; g_vmt_action = 0;
-    m_zero(g_dsc, sizeof g_dsc);
+    m_zero(g_item, sizeof g_item); m_zero(g_act, sizeof g_act);
 }
 int  odji_menu_test_ntargets(void) { return MI_NTARGETS; }
 const char *odji_menu_test_select(const char *buildprop)
@@ -936,23 +1048,45 @@ int  odji_menu_test_use_target(const char *buildprop)
     g_target = mi_select_target(buildprop);
     return g_target != 0;
 }
+int  odji_menu_test_strict(void) { return test_strict(); }
 void odji_menu_test_set_classes(void *item_vmt, void *action_vmt)
 {
     g_vmt_item = item_vmt; g_vmt_action = action_vmt;
 }
-int  odji_menu_test_wrap(void *ds) { int r = wrap_ds(ds); if (r) g_ds = ds; return r; }
-int  odji_menu_test_prepare(void *ds) { return prepare_item(ds); }
-int  odji_menu_test_wrap_size(void *ds) { return wrap_size(ds); }
-void *odji_menu_test_wrap_at(void *ds, int i) { return wrap_at(ds, i); }
+/* Wrap ds the way the target's Reload hook does. */
+int  odji_menu_test_wrap(void *ds)
+{
+    if (test_strict()) { int r = wrap_ds_g3(ds); if (r) g_ds_g3 = ds; return r; }
+    if (!patch_ds(ds)) return 0;
+    install_wrap(ds);
+    return 1;
+}
+void *odji_menu_test_legacy_ds_vmt(void) { return g_ds_vmt; }
+int  odji_menu_test_prepare(void *ds)
+{
+    return test_strict() ? prepare_item_g3(ds) : prepare_item(ds);
+}
+int  odji_menu_test_wrap_size(void *ds)
+{
+    return test_strict() ? wrap_size_g3(ds) : wrap_size(ds);
+}
+void *odji_menu_test_wrap_at(void *ds, int i)
+{
+    return test_strict() ? wrap_at_g3(ds, i) : wrap_at(ds, i);
+}
 void *odji_menu_test_item(void) { return g_item; }
 void *odji_menu_test_action(void) { return g_act; }
 void *odji_menu_test_action_fn(void) { return (void *)menu_action; }
+void *odji_menu_test_action_id(void) { return &g_action_id; }
 void odji_menu_test_set_newstr(fn_newstr f) { g_new_str = f; }
 void odji_menu_test_set_reload(fn_voidp reload, fn_setnoi setnoi)
 {
     g_orig_reload = reload; g_set_noi = setnoi;
 }
-void odji_menu_test_hook_reload(void *self) { hook_reload(self); }
+void odji_menu_test_hook_reload(void *self)
+{
+    if (test_strict()) hook_reload_g3(self); else hook_reload(self);
+}
 int  odji_menu_test_is_a(const void *obj, const void *cls) { return ew_is_a(obj, cls); }
 /* Identity checks for the currently selected target, with explicit pointers. */
 int  odji_menu_test_check(void *reload, void *dismiss, void *post, void *vmain,
