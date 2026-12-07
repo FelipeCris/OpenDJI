@@ -32,6 +32,10 @@ if command -v clang >/dev/null 2>&1; then
         clang --target=aarch64-linux-gnu -mcpu=cortex-a53 -O3 -Wall -Wextra -fno-stack-protector -ffreestanding -fno-builtin -nostdlib -static -Wl,--build-id=none -Wl,-z,noseparate-code -Wl,-z,max-page-size=4096 -o s2_sdr_daemon s2_sdr_daemon.c fm_cvbs_demod.c
         echo "Built s2_sdr_daemon ($(stat -c%s s2_sdr_daemon) bytes)"
     fi
+    if [ -f dji_vop_display.c ] && [ -f dji_vop_probe.c ]; then
+        clang --target=aarch64-linux-gnu -mcpu=cortex-a53 -O2 -Wall -Wextra -fno-stack-protector -ffreestanding -fno-builtin -nostdlib -static -Wl,--build-id=none -Wl,-z,noseparate-code -Wl,-z,max-page-size=4096 -o dji_vop_probe dji_vop_probe.c dji_vop_display.c
+        echo "Built dji_vop_probe ($(stat -c%s dji_vop_probe) bytes)"
+    fi
     if [ -f fm_cvbs_demod.c ]; then
         clang --target=aarch64-linux-gnu -mcpu=cortex-a53 -O3 -Wall -Wextra -ffreestanding -fno-builtin -c fm_cvbs_demod.c -o /tmp/fm_cvbs_demod_aarch64.o
         echo "Verified aarch64 cross-compile of fm_cvbs_demod.c ($(stat -c%s /tmp/fm_cvbs_demod_aarch64.o) bytes)"
@@ -43,6 +47,12 @@ if [ -f fm_cvbs_demod.c ] && [ -f test_fm_cvbs.c ] && command -v gcc >/dev/null 
     gcc -O3 -Wall -Wextra fm_cvbs_demod.c test_fm_cvbs.c -lm -o /tmp/test_fm_cvbs_build
     /tmp/test_fm_cvbs_build
     rm -f /tmp/test_fm_cvbs_build
+fi
+
+if [ -f dji_vop_display.c ] && [ -f test_dji_vop_display.c ] && command -v gcc >/dev/null 2>&1; then
+    gcc -std=c11 -O2 -Wall -Wextra -DODJI_VOP_HOST_TEST dji_vop_display.c test_dji_vop_display.c -o /tmp/test_dji_vop_build
+    /tmp/test_dji_vop_build
+    rm -f /tmp/test_dji_vop_build
 fi
 
 if [ -f die-usb/build.sh ] && command -v clang >/dev/null 2>&1; then

@@ -13,6 +13,7 @@ sdr/s2_ap_hook_*.bin
 sdr/s2_sdr_agent.bin
 sdr/s2_sdr_daemon
 sdr/s2_usb3_ctl
+sdr/dji_vop_probe
 sdr/die-usb/die_probe
 
 # Local research artifacts, firmware images, and third-party references (never commit)
