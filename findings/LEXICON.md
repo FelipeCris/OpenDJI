@@ -98,6 +98,9 @@ Compact reference of protocol terms, wire formats, addresses, hardware IDs, devi
 | `09/55 00640018` | `0x0e` | Factory console (silent / `-1002` on retail N3 & G3) | ❌ (retail gated) |
 | `09/0d` | `0x0e` | Parallel channel select (acked when linked, ignored by stock UI) | ⚠️ |
 | `53/00` | `0x1c` | GUI accessibility tree (52 nodes) | ✅ |
+| `0d/1a` (data `00`) | host `0x1902` (`e3tm7` MCU agent) | G3 goggles battery info, 43 B reply (SoC, mV, current, temp, flags) | ⚠️ |
+| `0d/44` (data `01`/`02`/`03`) | host `0x1902` | Factory battery read: voltage / SoC / temperature → `[u8 sign][u16 LE]` | ⚠️ |
+| `03/43` (push) | from aircraft FC | FC OSD data; payload byte `0x20` bit 3 = motors on (`armed`), bits 1–2 ground/sky | ⚠️ |
 
 ---
 
@@ -113,3 +116,7 @@ Compact reference of protocol terms, wire formats, addresses, hardware IDs, devi
 | `/sys/class/backlight/aw99703-bl/brightness` | Screen backlight (`0..2047`, default `1453`) | ✅ |
 | `/vendor/modem_firmware/sparrow2/` | Encrypted Sparrow2 images (`bootarea`, `ap`, `cp`, `dsp`, `l1c`, `scp`, `pwr`, `ipc`) | ✅ |
 | `/dev/dji_display` / `/dev/unrd` | Display driver (51 `'D'` ioctls) / UNR0 driver (`10:120`, `u:object_r:device:s0`) | ✅ |
+| `/dev/codec-h264e`, `/dev/codec-h265e`, `/dev/codec-cdma`, `/dev/codec-r2t` | G3 hardware encoder kernel nodes (driven from `lib264_drv.so` / `libhevc_enc.so`); `/dev/venc0..3` are in-process HAL names only | ⚠️ |
+| `/sys/bus/platform/drivers/omc-v1/f8046000.omc/temp5` | G3 SoC temperature used by `dji_sys` (m°C; never write `start`) | ⚠️ |
+| `/dev/fg_pm` | Fuel-gauge runtime-PM only (`ioctl 0x4601` on / `0x4605` off), no data | ⚠️ |
+| `/sys/kernel/config/usb_gadget/g1` | G3 configfs gadget; compositions switched by `sys.usb.config` (`init.e3t.usb.rc`) | ⚠️ |

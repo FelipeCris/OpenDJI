@@ -2,6 +2,10 @@
 
 ## Unreleased (Live Analog VTX Decode, Goggles 3 SDR Parity & Public Cleanup)
 
+- **Goggles 3 firmware/hardware findings (static, fw `01.00.1600`, parity `01.00.1400`):**
+  - Added [`findings/firmware/g3-venc-hal.md`](findings/firmware/g3-venc-hal.md): hardware H.264/H.265 encoder HAL (`duss_hal_venc_*`) ABI, call sequence and stock DVR pipeline.
+  - Added [`findings/firmware/g3-telemetry-sources.md`](findings/firmware/g3-telemetry-sources.md): battery, SoC temperature and aircraft `armed` sources; flags the `armed=0` / `42` °C placeholders in `s2_sdr_daemon`.
+  - Added [`findings/firmware/g3-usb-gadget-input-camera.md`](findings/firmware/g3-usb-gadget-input-camera.md): USB compositions and switchers, input binding, passthrough sensors; corrects the `setup_usb.sh` `acm,adb` note.
 - **Live over-the-air analog FPV video decode on DJI Goggles 3 (`5805 MHz` A4 NTSC):**
   - Integrated `sdr/fm_cvbs_demod.c` into freestanding static ARM64 `sdr/s2_sdr_daemon.c` (`105,768 B`, zero libc/libm), automatically rendering decoded 640×360 NTSC/PAL video into `sdr-canvas.bin` when H-sync locks (falling back to FFT/waterfall otherwise).
   - Calibrated `fm_cvbs_demod.c` for real over-the-air VTX signals (`hsync_locked`/`missed_hsync` PLL acquisition gate, `0.5*(sync_avg + blank_avg)` plateau midpoint slicing, burst color-killer window `0.014..0.16`); host suite passes (`25.02 dB` PSNR @ `242 fps`, `ALL PASS`).
