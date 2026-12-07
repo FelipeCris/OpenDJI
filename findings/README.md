@@ -14,6 +14,7 @@ Status badges: ✅ live-verified on hardware · ⚠️ static RE / host-verified
 | [`sdr/sparrow2-architecture.md`](sdr/sparrow2-architecture.md) | Internal `2ca3:1020` C5 die, `gpio0` → BootROM `2ca3:0040` → `usbfs` `brload` → LK `18d1:d00d` (`eagle-fpga`), `/dev/ttyS1` 20-cmd console, plaintext decryption of all 6 die images (`1.77 MB`) | ✅ |
 | [`sdr/rxdfe-and-iq-streaming.md`](sdr/rxdfe-and-iq-streaming.md) | Volatile AP hook (`0x00051000`, `usb0bulk10` `27.37 MB/s`), `RXDFE2/3` → `0x50020000` Ch1 DMA → `0x731d8000`, `15.36/30.72/61.44 MSPS` 2×2 MIMO I/Q, Band 4 expansion (`5470.5–5969.5 MHz`), L1C `bw_code` & `g_link_ctx`, zero-copy `CMD_IQ_STREAM_RAW` | ✅ / ⚠️ |
 | [`sdr/analog-fm-cvbs-and-ui.md`](sdr/analog-fm-cvbs-and-ui.md) | `s2_sdr_daemon`, 47-ch scanner, `<100 ms` `DIGITAL ↔ ANALOG`, ODJI UI IPC bridge, freestanding NTSC/PAL FM-CVBS demodulator (`24.96 dB` PSNR @ `169 fps` host-verified), LHCP polarization note | ✅ / ⚠️ |
+| [`sdr/g3-1400-vs-1600-sparrow2-parity.md`](sdr/g3-1400-vs-1600-sparrow2-parity.md) | G3 (`ZV902`) `01.00.1400` vs `01.00.1600` (`38460`) Sparrow2 plaintext parity across 8 profiles (`40/40` `IM*H` v2 `plain_checksum @0x98`), `bootarea.img` per-build recompile caveat & root overwrite proof | ✅ / ⚠️ / ❌ |
 | [`sdr/radio-control-and-telemetry.md`](sdr/radio-control-and-telemetry.md) | `dji_sdrs_agent` (`0x8e`), `hdvt_gnd` (`0x0e`), `set 0x09` gating (`09/0d`, `09/45`, `09/2c`, `09/55`), WLM (`0xee`), `/dev/ttyS1` telemetry, `S2Whole`, GFSK `1403` RE | ✅ / ❌ |
 | [`sdr/rejected-external-routes.md`](sdr/rejected-external-routes.md) | Why external dongles/receivers (`kepyur`, RTL8812BU, OpenVRX, AVIN, paid Visor) were rejected in favor of 100% internal Sparrow2 SDR | ❌ (policy) |
 
@@ -33,6 +34,7 @@ Status badges: ✅ live-verified on hardware · ⚠️ static RE / host-verified
 |---|---|---|
 | [`mods-and-ui/mod-framework-and-bionic.md`](mods-and-ui/mod-framework-and-bionic.md) | `odji-mods` loader (`flock` crash guard, `0.02` load delta), bionic API 28 `LD_PRELOAD` deadlock rule, render health signal, `aw99703-bl` powersave | ✅ |
 | [`mods-and-ui/display-compositor-and-ui.md`](mods-and-ui/display-compositor-and-ui.md) | `libew_gls.so`, `dji_display` (51 `'D'` ioctls), `CompositorPriv`, `analog-menu` v0.3.0 + `sdr-view` + `input-guard`, `buzzer-mute`, 1080p60 OMX PC tunnel | ✅ / ⚠️ |
+| [`mods-and-ui/duss-hardware-display-plane.md`](mods-and-ui/duss-hardware-display-plane.md) | Stock `/dev/dji_display` (`0xc42044XX`) + `/dev/ion` hardware VOP plane ABI, `VIDEO0` HW scaler (`SET_SCALE`), Z-order under `GRAPH0` GUI, 46/46 pixel formats (NV12/NV16/Y-only/ARGB), SELinux `su:s0` unrestricted access | ✅ / ⚠️ |
 | [`mods-and-ui/ecosystem-comparison.md`](mods-and-ui/ecosystem-comparison.md) | Open tools (E420Z, toolya, natartos, tinkerglass, OpenDJI) vs Visor Companion server-delivered bundle analysis | ✅ |
 
 ## 4. Protocol & Firmware
