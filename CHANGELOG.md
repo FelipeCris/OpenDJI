@@ -2,6 +2,7 @@
 
 ## Unreleased (Live Analog VTX Decode, Goggles 3 SDR Parity & Public Cleanup)
 
+- **Contribution rules:** added [`CONTRIBUTING.md`](CONTRIBUTING.md) (per-claim ✅/⚠️/❌ evidence rules, document-as-you-go, clean-room provenance, hardware-safe code, Conventional Commits, one-topic PRs, AI-assisted contributions), [`findings/TEMPLATE.md`](findings/TEMPLATE.md), a PR template, and the opt-in stdlib-only hygiene hook [`tools/dev/check_repo.py`](tools/dev/check_repo.py) (5 MiB limit, forbidden flight-log/firmware paths, force-added ignored files, private keys/tokens, personal-path warnings; `--selftest`).
 - **Live over-the-air analog FPV video decode on DJI Goggles 3 (`5805 MHz` A4 NTSC):**
   - Integrated `sdr/fm_cvbs_demod.c` into freestanding static ARM64 `sdr/s2_sdr_daemon.c` (`105,768 B`, zero libc/libm), automatically rendering decoded 640×360 NTSC/PAL video into `sdr-canvas.bin` when H-sync locks (falling back to FFT/waterfall otherwise).
   - Calibrated `fm_cvbs_demod.c` for real over-the-air VTX signals (`hsync_locked`/`missed_hsync` PLL acquisition gate, `0.5*(sync_avg + blank_avg)` plateau midpoint slicing, burst color-killer window `0.014..0.16`); host suite passes (`25.02 dB` PSNR @ `242 fps`, `ALL PASS`).

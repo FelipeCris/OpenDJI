@@ -4,6 +4,7 @@ Master index of verified research on **DJI Goggles N3 (`ZV300`)** and **DJI Gogg
 Status badges: ✅ live-verified on hardware · ⚠️ static RE / host-verified / partial · ❌ disproven (scoped by date & method).
 
 - **Quick lookups:** [`LEXICON.md`](LEXICON.md) (addresses, registers, frames, paths) · [`FINDINGS_LOG.md`](FINDINGS_LOG.md) (chronological ledger)
+- **Adding a finding:** start from [`TEMPLATE.md`](TEMPLATE.md) and follow [`CONTRIBUTING.md`](../CONTRIBUTING.md) §1–§3 (per-claim status + evidence, scoped ❌, pending hardware checks).
 
 ---
 

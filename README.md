@@ -54,6 +54,8 @@ dji_glasses (libodji_loader.so → /data/local/tmp/odji/mods/)
 | [`tools/`](tools/README.md) | Lean host toolbox for DUML protocol (`tools/duml/`), N3/G3 ADB root & die status (`tools/root/`), and multi-gated partition backup/recovery (`tools/safe-restore/`) |
 | [`findings/`](findings/README.md) | Synthesized, verified technical findings on Sparrow2 SDR, root/SELinux/bootchain, mods/display, DUML/DUSS, and firmware matrices |
 
+Contributing? Read [`CONTRIBUTING.md`](CONTRIBUTING.md) (evidence & status rules, documenting as you go, clean-room, hardware-safe code, PR and hygiene rules) together with [`SECURITY.md`](SECURITY.md).
+
 ---
 
 ## Quick Start
