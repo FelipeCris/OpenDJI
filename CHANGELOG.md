@@ -2,6 +2,13 @@
 
 ## Unreleased (Live Analog VTX Decode, Goggles 3 SDR Parity & Public Cleanup)
 
+- **`menu-inject` 0.2.0: Goggles 3 fw `01.00.1400` / `01.00.1600` targets (untested on hardware):**
+  - The target is chosen from a per-build table using an exact `ro.build.version.incremental` (`29024` N3, `32055`/`38460` G3) plus `ro.product.device=e3t_zv902` on G3. Unknown builds make the mod log and disable itself.
+  - On G3 the mod looks up the exported `__vmt_*` class tables by name. Before patching, it checks the symbol load bias, the `libew_gls.so` GNU build ID and the stock slots 55/57/60.
+  - G3 strict mode: only the main menu is patched, the template must be an action row, row and action clones are exact (152/48 B), the row clone is the action slot's object, and the N3 `CoreVerticalList_OnSetNoOfItems` rebuild is not used (it is type confusion on G3).
+  - Fix for all targets: each data-source class now gets its own vtable copy, so data sources of different classes no longer mix methods, and the extra row is only added once it has been built.
+  - New host-test coverage for the build gate, the G3 identity checks, strict mode and the Reload hook. Findings: [`findings/mods-and-ui/g3-menu-inject.md`](findings/mods-and-ui/g3-menu-inject.md).
+
 - **Live over-the-air analog FPV video decode on DJI Goggles 3 (`5805 MHz` A4 NTSC):**
   - Integrated `sdr/fm_cvbs_demod.c` into freestanding static ARM64 `sdr/s2_sdr_daemon.c` (`105,768 B`, zero libc/libm), automatically rendering decoded 640×360 NTSC/PAL video into `sdr-canvas.bin` when H-sync locks (falling back to FFT/waterfall otherwise).
   - Calibrated `fm_cvbs_demod.c` for real over-the-air VTX signals (`hsync_locked`/`missed_hsync` PLL acquisition gate, `0.5*(sync_avg + blank_avg)` plateau midpoint slicing, burst color-killer window `0.014..0.16`); host suite passes (`25.02 dB` PSNR @ `242 fps`, `ALL PASS`).

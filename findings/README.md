@@ -33,6 +33,7 @@ Status badges: ✅ live-verified on hardware · ⚠️ static RE / host-verified
 |---|---|---|
 | [`mods-and-ui/mod-framework-and-bionic.md`](mods-and-ui/mod-framework-and-bionic.md) | `odji-mods` loader (`flock` crash guard, `0.02` load delta), bionic API 28 `LD_PRELOAD` deadlock rule, render health signal, `aw99703-bl` powersave | ✅ |
 | [`mods-and-ui/display-compositor-and-ui.md`](mods-and-ui/display-compositor-and-ui.md) | `libew_gls.so`, `dji_display` (51 `'D'` ioctls), `CompositorPriv`, `analog-menu` v0.3.0 + `sdr-view` + `input-guard`, `buzzer-mute`, 1080p60 OMX PC tunnel | ✅ / ⚠️ |
+| [`mods-and-ui/g3-menu-inject.md`](mods-and-ui/g3-menu-inject.md) | Native sidebar row on G3 `1400`/`1600`: `libew_gls` slot map, exported `__vmt_*` tables, item/action layouts, per-build identity table, N3 rebuild call ruled out on G3 | ⚠️ |
 | [`mods-and-ui/ecosystem-comparison.md`](mods-and-ui/ecosystem-comparison.md) | Open tools (E420Z, toolya, natartos, tinkerglass, OpenDJI) vs Visor Companion server-delivered bundle analysis | ✅ |
 
 ## 4. Protocol & Firmware

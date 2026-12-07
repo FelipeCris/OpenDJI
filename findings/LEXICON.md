@@ -22,6 +22,8 @@ Compact reference of protocol terms, wire formats, addresses, hardware IDs, devi
 | **sys_perf** | `/blackbox/system/sys_perf/{0..3}` — rotating log directory used by `sys_perf_monitor` (`tar` filename hook). |
 | **odji-mods** | MIT `LD_PRELOAD` mod loader (`libodji_loader.so`) + C mod API (`odji_mod_t`) + UI/SDR mods. |
 | **Bionic `LD_PRELOAD` trap** | On Android 9 (bionic API 28), an `LD_PRELOAD`ed `.so` referencing `stdio`/`pthread`/`dirent` deadlocks at startup (`futex_wait`). |
+| **`__vmt_<Class>`** | Embedded Wizard class table in `libew_gls.so`: `+0` `"CLAS"`, `+8` name, `+16` ancestor, `+32` instance size, then method slots. Exported on G3 `1400`/`1600` (⚠️ static). |
+| **`menu-inject` strict mode** | G3 behaviour of the native-row mod: main menu only, typed action-row template, exact 152/48 B clones, no `CoreVerticalList` rebuild, fail-closed build-ID/symbol checks. |
 | **R1–R5 (Rejected)** | Rejected external analog workarounds (`kepyur`/RTL8812BU, OpenVRX/C5VRX, HDMI/AVIN, paid Visor plugins). Analog is solved 100% internally via Sparrow2. |
 
 ---
@@ -106,6 +108,7 @@ Compact reference of protocol terms, wire formats, addresses, hardware IDs, devi
 | Path | Purpose | Status |
 |---|---|---|
 | `/data/local/tmp/odji/` | `odji-mods` runtime dir, `analog.*`, `sdr-canvas.bin`, `menu.cmd`, `DISABLED` | ✅ |
+| `/data/local/tmp/odji/menu-inject-on` / `menu-inject.log` | Opt-in flag / log of the `menu-inject` mod (N3 `0900`; G3 `1400`/`1600` ⚠️ untested) | ✅ / ⚠️ |
 | `/data/dji/boot-adb.sh` | Boot ADB switch script (`service.adb.root=1`) | ✅ |
 | `/blackbox/system/sys_perf/{0..3}` | `sys_perf_monitor` tar hook directories | ✅ |
 | `/dev/ttyS1` (`921600`) | Sparrow2 LK interactive `] ` console (boot) / one-way telemetry (runtime) | ✅ |
