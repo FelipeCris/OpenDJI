@@ -18,6 +18,7 @@ See [`../findings/sdr/sparrow2-architecture.md`](../findings/sdr/sparrow2-archit
 | `s2_ap_bringup.py` | Host PC | Auto-detects N3 (`e3t_zv300`) vs G3 (`e3t_zv902`), boots Sparrow2 to LK, patches Band 4 (`5470.5–5969.5 MHz`), injects the matching hook binary, and restarts `dji.sdrs_agent_service`. |
 | `sparrow2_lk_dump.py` | Host PC | Cross-platform helper library + plaintext RAM dumper for Sparrow2 LK (`] `) UART console + fastboot (`e3t_zv300` & `e3t_zv902`). |
 | `odji_analog_start.sh` | Host PC | One-command bringup, deployment to `/data/local/tmp/odji/`, daemon launch, `--status`, and `--stop` stock restore. |
+| `dji_vop_display.c` / `.h`, `dji_vop_probe.c`, `test_dji_vop_display.c` | E3T Linux (ARM64) / Host | Freestanding `/dev/dji_display` + `/dev/ion` hardware VOP plane backend (HW scaling, Z-order under the stock GUI, 4-buffer ION ring), static test CLI (`--query` read-only, `--bars`), and mock-kernel host tests. **Untested on hardware**; see [`findings/mods-and-ui/vop-display-backend.md`](../findings/mods-and-ui/vop-display-backend.md). |
 | `iq_inspect.py` | Host PC | Offline spectrum / DC / PSD analyzer for captured `RXDFE` binary I/Q dumps. |
 | `die-usb/` | E3T Linux (ARM64) | Freestanding `usbfs`-only BootROM (`2ca3:0040`) & LK (`18d1:d00d`) loader (`die_probe.c`) — no `libusb` required. |
 
@@ -25,7 +26,7 @@ See [`../findings/sdr/sparrow2-architecture.md`](../findings/sdr/sparrow2-archit
 
 ## Build
 
-Requires `arm-none-eabi-gcc` (for Cortex-M7 hooks), `clang` (with `--target=aarch64-linux-gnu` for static E3T binaries), and optionally `gcc` (to run the offline `fm_cvbs_demod` host test):
+Requires `arm-none-eabi-gcc` (for Cortex-M7 hooks), `clang` (with `--target=aarch64-linux-gnu` for static E3T binaries), and optionally `gcc` (to run the offline `fm_cvbs_demod` and `dji_vop_display` host tests):
 
 ```sh
 ./sdr/build.sh

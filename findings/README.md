@@ -32,6 +32,7 @@ Status badges: ✅ live-verified on hardware · ⚠️ static RE / host-verified
 | Document | Summary | Status |
 |---|---|---|
 | [`mods-and-ui/mod-framework-and-bionic.md`](mods-and-ui/mod-framework-and-bionic.md) | `odji-mods` loader (`flock` crash guard, `0.02` load delta), bionic API 28 `LD_PRELOAD` deadlock rule, render health signal, `aw99703-bl` powersave | ✅ |
+| [`mods-and-ui/vop-display-backend.md`](mods-and-ui/vop-display-backend.md) | MIT freestanding `/dev/dji_display` + `/dev/ion` VOP backend (`sdr/dji_vop_display.{h,c}`): verified `DISP_GET_FEATURE` layout, plane auto-select (`VIDEO0` → `OSD0..3`), HW scale + Z-order under GUI, 4-buffer ION ring, `dji_vop_probe --query/--bars`, mock-kernel tests (140/140) | ⚠️ |
 | [`mods-and-ui/display-compositor-and-ui.md`](mods-and-ui/display-compositor-and-ui.md) | `libew_gls.so`, `dji_display` (51 `'D'` ioctls), `CompositorPriv`, `analog-menu` v0.3.0 + `sdr-view` + `input-guard`, `buzzer-mute`, 1080p60 OMX PC tunnel | ✅ / ⚠️ |
 | [`mods-and-ui/ecosystem-comparison.md`](mods-and-ui/ecosystem-comparison.md) | Open tools (E420Z, toolya, natartos, tinkerglass, OpenDJI) vs Visor Companion server-delivered bundle analysis | ✅ |
 

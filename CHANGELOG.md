@@ -2,6 +2,7 @@
 
 ## Unreleased (Live Analog VTX Decode, Goggles 3 SDR Parity & Public Cleanup)
 
+- **Hardware VOP display backend (untested on hardware):** added freestanding MIT `sdr/dji_vop_display.{h,c}` (direct `/dev/dji_display` + `/dev/ion`, plane auto-select `VIDEO0` → `OSD0..3`, NV12 / Y-only / ARGB8888, HW scale 4:3 / 16:9, Z-order 0 under the stock GUI, 4-buffer ION ring, safe teardown), the static `sdr/dji_vop_probe` CLI (`--query` read-only, `--bars`), and `sdr/test_dji_vop_display.c` (140 mock-kernel checks at raw ioctl offsets). Documented the verified `DISP_GET_FEATURE` response layout in [`findings/mods-and-ui/vop-display-backend.md`](findings/mods-and-ui/vop-display-backend.md).
 - **Live over-the-air analog FPV video decode on DJI Goggles 3 (`5805 MHz` A4 NTSC):**
   - Integrated `sdr/fm_cvbs_demod.c` into freestanding static ARM64 `sdr/s2_sdr_daemon.c` (`105,768 B`, zero libc/libm), automatically rendering decoded 640×360 NTSC/PAL video into `sdr-canvas.bin` when H-sync locks (falling back to FFT/waterfall otherwise).
   - Calibrated `fm_cvbs_demod.c` for real over-the-air VTX signals (`hsync_locked`/`missed_hsync` PLL acquisition gate, `0.5*(sync_avg + blank_avg)` plateau midpoint slicing, burst color-killer window `0.014..0.16`); host suite passes (`25.02 dB` PSNR @ `242 fps`, `ALL PASS`).
