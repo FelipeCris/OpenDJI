@@ -6,6 +6,10 @@ Lean host-side utilities required for **ADB root**, **read-only status/recon**, 
 
 ## Layout
 
+### `tools/dev/` — Contributor Hygiene Check (opt-in)
+- `tools/dev/check_repo.py` — stdlib-only policy check from [`CONTRIBUTING.md`](../CONTRIBUTING.md) §7: blocks files > 5 MiB, flight logs / firmware & partition images, force-added ignored files and private keys/tokens; warns about personal home paths (`staged` / `tree` / `history`, `--strict`, `--selftest`).
+- `tools/dev/hooks/` — `pre-commit` / `pre-push` wrappers. Enable once per clone: `git config core.hooksPath tools/dev/hooks`.
+
 ### `tools/duml/` — DUML v1 Client & N3 `fw 0900` Root Entry
 - [`tools/duml/README.md`](duml/README.md) — package docs, frame layout, and read-only CLI (`identify`, `version`, `heartbeat`, `listen`, `selftest`).
 - `tools/duml/duml/` — pure-stdlib DUML v1 codec (`frame.py`, `payload.py`) + PyUSB MI4 transport (`transport.py`, `client.py`).
