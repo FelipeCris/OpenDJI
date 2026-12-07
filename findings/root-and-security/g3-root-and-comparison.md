@@ -13,7 +13,7 @@
 | Feature | Goggles N3 (`ZV300`) | Goggles 3 (`ZV902`) |
 |---|---|---|
 | Session ADB root (`fw 0900` / `1400`) | `exp_blackbox_rce.py` (`19/31`) | `adb_enable.py` (`0x1b`, `07/60..65`) |
-| Sparrow2 die & `dji.json` | `2ca3:1020` C5, 11 interfaces, `wa520` | Identical `2ca3:1020` C5, 11 interfaces, `wa521` |
+| Sparrow2 die & `dji.json` | `2ca3:1020` C5, 11 interfaces, `wa520` | Identical `2ca3:1020` C5, 11 interfaces; multi-profile `MULTI_BIN` (`wa520`/`wa521`/`za530_lite`/`za530_pro`/…, active in `/cali/sdr/nvram/pigeon_current_type`; see [`../sdr/stock-sdrs-agent-profiles-and-ownership.md`](../sdr/stock-sdrs-agent-profiles-and-ownership.md)) |
 | Video transport (G3↔O4 Pro verified) | USB `2-1:1.0/1.3 → wl_prot_vdec → Hantro` | Same USB `wl_prot_vdec` path (not MIPI switch) |
 | Pixelworks Iris6 (`irisdbgd`, `i2c-8`/`i2c-1 @ 0x26`) | Absent | Present (modes `1|2|4|6`) |
 | CPLD (`2803`) + dual OLED panels | Absent | Present (`v22.11.11.52`) |
@@ -29,7 +29,7 @@
 All Sparrow2 SDR stages have been executed and verified live on retail Goggles 3 (`e3t_zv902`, `fw 01.00.1400`, build `32055`) from a Windows host (`libusb-win32` `MI_04` endpoint selection + WSL2 toolchain):
 
 1. **Sparrow2 firmware images (distinct build from N3 `01.00.0900`):**
-   - `/vendor/modem_firmware/sparrow2/` images differ in size/SHA-256 from N3 `0900`: `ap.img` (`317,344 B` vs `298,688 B`), `l1c.img` (`644,736 B` vs `547,616 B`), `cp.img` (`509,312 B` vs `411,200 B`), `dsp.img` (`255,648 B` vs `358,784 B`), `bootarea.img` (`131,072 B`), and `scp.img` (`46,816 B`).
+   - `/vendor/modem_firmware/sparrow2/` images differ in size/SHA-256 from N3 `0900`: `ap.img` (`317,344 B` vs `298,688 B`), `l1c.img` (`644,736 B` vs `547,616 B`), `cp.img` (`509,312 B` vs `411,200 B`), `dsp.img` (`255,648 B` vs `358,784 B`), `bootarea.img` (`131,072 B`), and `scp.img` (`46,816 B`). Note: these root sizes correspond to the `za530_pro` / `za530_lite` `multi_type_compatibility` profile rather than `wa521` (`ap.img = 306,272 B`); check `/cali/sdr/nvram/pigeon_current_type` (or run `python3 sdr/s2_profile_preflight.py --check`) before running `sdr/s2_ap_bringup.py`. For `fw 01.00.1600` (`build 38460`) deltas, see [`g3-1600-root-and-deltas.md`](g3-1600-root-and-deltas.md).
 2. **Identical boot & memory architecture:**
    - LK fastboot `tbb` (`0x6110bcc4`, volatile bypass `mb 0x6110bcc9 0x57`), AP ITCM free slot (`0x00051000`), former LK SRAM `.bss` (`0x61180000`), unused MPU region `R12` (`n_used=12`), SHARERAM I/Q DMA target (`0x731d8000`), `gpio0` reset, `/dev/ttyS1` LK console, 12-stage `/etc/s2_fastboot.json`, and `/system/bin/brload` match N3.
 3. **G3 `01.00.1400` verified AP & L1C symbols (`-DTARGET_G3_1400`):**

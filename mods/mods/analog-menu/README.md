@@ -8,8 +8,8 @@ system tabs, a live stats page and role-based themes. It is a regular
 
 Status: **v0.3.0 framework + GUI, host-tested** (`./test_host.sh`). The
 on-device hook points are the same dmabuf/pre-push path that `overlay-panel`
-already proved on the N3. The analog backend is not wired yet — the mod writes
-state/actions for a future host/die backend.
+already proved on the N3. Backend commands (`analog.cmd`) and status updates
+(`analog.status`) are wired to `sdr/s2_sdr_daemon.c` via `sdr/odji_analog_start.sh`.
 
 ## What it does
 

@@ -33,7 +33,7 @@ Because `su` owns `remount` and `dji_services` owns `vendor_file` writes, instal
 
 ## 3. Injection Paths & Closed/Scoped Leads
 
-- **Boot-persistent `LD_PRELOAD` in `boot-adb.sh` (M2, disproven 2026-12-02):** Using `setprop dji.glasses_service 0` + launching `/system/bin/dji_glasses` from `/data` failed because `boot-adb.sh` runs in `dji_services` (cannot map `/data/*.so`), while stopping `init`'s `dji_glasses` killed the stock UI. Host-side `field_daemon.py` or RCE launch is used instead.
+- **Boot-persistent `LD_PRELOAD` in `boot-adb.sh` (M2, disproven 2026-12-02):** Using `setprop dji.glasses_service 0` + launching `/system/bin/dji_glasses` from `/data` failed because `boot-adb.sh` runs in `dji_services` (cannot map `/data/*.so`), while stopping `init`'s `dji_glasses` killed the stock UI. Host-side `field_daemon.py` or RCE launch was used instead; for a firmware-native boot-persistent alternative that keeps `dji_glasses` in `u:r:dji_services:s0` without touching `/system`, see [`ro-boot-json-native-injection.md`](ro-boot-json-native-injection.md) (`ro.boot.json` + `self_lib`).
 - **`dji_sys` stop/start (`setprop dji.system_service 0`) (negative 2026-12-06):** Stopping `dji_sys` tears down the USB gadget (`2ca3:0020` drops off the host bus), requiring a physical power-cycle to recover.
 - **DCS (`dji_config_store`) path:**
   - `dji_config_store` subcmd `8` (`import_exist`, `0x50/0x10`) passes `tar -xf` with `./../../../` traversal in local toybox tests, and `/init.rc` shadows `djiconfigstore.rc` so `dcs_server` **does** run live (`cali_raw1` AGPS sync every 62 s). However, `/system/bin/dji_config_store` on N3/G3 is labeled `system_file` (lacks `_exec` / `file_contexts` entry) and `/data/export` remains empty.
