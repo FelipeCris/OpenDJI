@@ -1,8 +1,16 @@
-# menu-inject — native ODJI row in the N3 stock sidebar
+# menu-inject — native ODJI row in the stock sidebar (N3 0900, G3 1400/1600)
 
 An odji-mod (and E420Z/n3mods-compatible mod) that adds an **ODJI** row to the
-stock left sidebar on the DJI Goggles N3, without an overlay, input hooks or
-frame compositing.
+stock left sidebar on the DJI Goggles N3 and Goggles 3, without an overlay,
+input hooks or frame compositing.
+
+| Target | Gate (`/system/build.prop`) | Class-table lookup | Status |
+|---|---|---|---|
+| N3 `01.00.0900` | `incremental=29024` | GOT `+0x6316bf0` / `+0x6319460` | patch live-logged, row not yet seen |
+| G3 `01.00.1400` | `incremental=32055` + `device=e3t_zv902` | exported `__vmt_*`, verified | ⚠️ static + host only |
+| G3 `01.00.1600` | `incremental=38460` + `device=e3t_zv902` | exported `__vmt_*`, verified | ⚠️ static + host only |
+
+Any other build: the mod logs `unsupported build` and does nothing.
 
 ## How
 
@@ -20,12 +28,35 @@ the method slots are filled at EW init, so the patch runs from a late thread.
 These are **documented facts** from the E420Z N3 app's UI-SDK/UI-INTERNALS
 docs (MIT project; natartos-derived files are AGPL — no code is copied here).
 
+### Goggles 3 (1400 / 1600)
+
+Same slot map, verified by static RE of the stock `libew_gls.so`
+([`findings/mods-and-ui/g3-menu-inject.md`](../../../findings/mods-and-ui/g3-menu-inject.md)).
+On G3 the class tables are exported, so the mod resolves
+`__vmt_DuThemedControlsMainMenu`, `__vmt_MxBindableMenuItemData` and
+`__vmt_MxBindableMenuItemActionValue` by name, then **fails closed** unless all
+resolved addresses share one load bias with the per-build table, the
+library's GNU build ID matches, and the MainMenu slots 55/57/60 still hold
+the stock functions. G3 runs a stricter variant:
+
+- only the main menu class table is patched (MoreMenu is left alone);
+- the template is the first row whose value is an `MxBindableMenuItemActionValue`
+  (no such row → no injected row);
+- exact clone sizes (152 B row, 48 B action); the row clone is the action
+  slot's object;
+- **no** `CoreVerticalList_OnSetNoOfItems` after Reload: the G3 menu is not a
+  `CoreVerticalList`, and the stock Reload already runs Postreload.
+
 ## Safety
 
 - **Opt-in:** `touch /data/local/tmp/odji/menu-inject-on`, then restart the UI.
-- **Build-gated:** only fw 0900 (`ro.build.version.incremental=29024`).
-- Only the **object** vtable and the target data source are patched; the
-  shared class descriptors are never touched.
+- **Build-gated:** N3 fw 0900 (`ro.build.version.incremental=29024`) and G3
+  fw 1400/1600 (`32055`/`38460` + `ro.product.device=e3t_zv902`), exact match.
+  G3 additionally checks the `libew_gls.so` build ID, symbol addresses and
+  stock slot values before writing anything.
+- Only the menu's own class table (N3: object vtable; G3:
+  `__vmt_DuThemedControlsMainMenu`) and the target data source are patched;
+  the shared `MxBindableAbstractMenu` base table is never touched.
 - No `/system`, no frame suppression, no input hooks, no partitions.
 - The row action only writes `/data/local/tmp/odji/menu.cmd`; the host daemon
   `mods/host/menu_actions.py` performs the action.
@@ -55,7 +86,8 @@ dedicated command instead of the cycle.
 
 ```sh
 ./build.sh          # NDK if present, else opendji-mods-builder image
-./test_host.sh      # x86-64 host test of the data-source wrapper/item
+./test_host.sh      # x86-64 host test: build gate, G3 identity checks,
+                    # data-source wrapper, N3/G3 item, Reload hook
 ```
 
 Outputs:

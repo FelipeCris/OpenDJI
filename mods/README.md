@@ -64,7 +64,7 @@ mods/
 │   ├── analog-menu/       ODJI Analog settings UI (v0.3.0: DIGITAL<->ANALOG, 11x8 band grid, scan mask, themes)
 │   ├── sdr-view/          Companion live RF spectrum / waterfall / FM video canvas overlay
 │   ├── display-hook/      Pass-through interposition & repush for duss_hal_display_push_frame
-│   ├── menu-inject/       Injects native "ODJI" row into DJI's left sidebar (fw 0900)
+│   ├── menu-inject/       Injects native "ODJI" row into DJI's left sidebar (N3 0900; G3 1400/1600 untested)
 │   └── input-guard/       Inline-hooks EwBspKey/TouchEventProcess while overlay is open
 └── host/                  Host-side Python helpers
     ├── install_mods.py    Read-only --probe + guarded installer (--yes --i-own-this-device)
