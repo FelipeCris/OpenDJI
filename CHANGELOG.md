@@ -6,7 +6,8 @@
   - The target is chosen from a per-build table using an exact `ro.build.version.incremental` (`29024` N3, `32055`/`38460` G3) plus `ro.product.device=e3t_zv902` on G3. Unknown builds make the mod log and disable itself.
   - On G3 the mod looks up the exported `__vmt_*` class tables by name. Before patching, it checks the symbol load bias, the `libew_gls.so` GNU build ID and the stock slots 55/57/60.
   - G3 strict mode: only the main menu is patched, the template must be an action row, row and action clones are exact (152/48 B), the row clone is the action slot's object, and the N3 `CoreVerticalList_OnSetNoOfItems` rebuild is not used (it is type confusion on G3).
-  - Fix for all targets: each data-source class now gets its own vtable copy, so data sources of different classes no longer mix methods, and the extra row is only added once it has been built.
+  - G3 only: each data-source class gets its own vtable copy, and the extra row is counted only once it has been built.
+  - The N3 `0900` path is behavior-identical to `c140dbf`. It keeps the same GOT lookup, 256/64 B clones, `set_noi` + Postreload calls, shared data-source vtable and row counting. Suspected N3 issues are written up as notes only.
   - New host-test coverage for the build gate, the G3 identity checks, strict mode and the Reload hook. Findings: [`findings/mods-and-ui/g3-menu-inject.md`](findings/mods-and-ui/g3-menu-inject.md).
 
 - **Live over-the-air analog FPV video decode on DJI Goggles 3 (`5805 MHz` A4 NTSC):**

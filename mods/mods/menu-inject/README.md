@@ -10,7 +10,9 @@ input hooks or frame compositing.
 | G3 `01.00.1400` | `incremental=32055` + `device=e3t_zv902` | exported `__vmt_*`, verified | ⚠️ static + host only |
 | G3 `01.00.1600` | `incremental=38460` + `device=e3t_zv902` | exported `__vmt_*`, verified | ⚠️ static + host only |
 
-Any other build: the mod logs `unsupported build` and does nothing.
+Any other build: the mod logs `unsupported build` and does nothing. The N3
+path is behavior-identical to the original 0.1.0 code. The G3 changes live in
+separate `*_g3` functions.
 
 ## How
 

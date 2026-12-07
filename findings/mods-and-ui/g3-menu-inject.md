@@ -7,7 +7,8 @@ N3 in two ways: the class tables are exported symbols, and the N3 list-rebuild c
 the G3 menu object.
 
 **Devices / firmware covered:** `ZV902` (G3) `01.00.1400` (build `32055`) / `01.00.1600` (build
-`38460`). `ZV300` (N3) `0900` stays on the existing GOT-based path, and no N3 binary was re-analysed.
+`38460`). `ZV300` (N3) `0900` is out of scope: no N3 device or binary was available, so its code
+path is kept behavior-identical to upstream `c140dbf` (see §6).
 **Status:** ⚠️ static RE + host-tested. Nothing in this document has run on G3 hardware yet.
 
 ---
@@ -112,12 +113,15 @@ At runtime the mod accepts a G3 build only if all of these checks pass, and it d
 - The row template is the first stock row that is a `MxBindableMenuItemData` whose value is a
   `MxBindableMenuItemActionValue`, checked with an ancestor walk. If no such row exists, no row
   is inserted.
-- The mod clones exactly 152 bytes of the row and 48 bytes of the action. The N3 path cloned 256
+- The mod clones exactly 152 bytes of the row and 48 bytes of the action. The N3 path clones 256
   and 64 bytes, which on G3 would read past the end of each object.
 - The action slot's object is the row clone, not a bare `int`. When the EW GC marks an object it
   writes `obj+8` (`EwMarkSignals @0x12e9c`).
 - Each data-source class gets its own private vtable copy, and the copy's `[+16]` ancestor points
   at the real class. This keeps `EwCastObject(ds, <real class>)` working.
+- The extra row is counted only after it has been built.
+- All of the above lives in separate `*_g3` functions. The N3 `0900` functions are textually
+  identical to upstream `c140dbf`.
 
 ## 4. Disproven / Dead Ends (`❌`)
 
@@ -142,3 +146,26 @@ At runtime the mod accepts a G3 build only if all of these checks pass, and it d
    clone and the GC-mark hypothesis.
 5. Confirm the kill switch: removing the flag (or the loader `DISABLED` marker) and restarting the UI
    restores the stock sidebar.
+
+## 6. Notes for N3 maintainers (unverified, no code change)
+
+This PR does **not** change N3 `0900` runtime behavior. We have no N3 device or N3 `libew_gls.so`,
+so the following are only suspicions, carried over from the G3 analysis. They are **not**
+verified on N3 and nothing was changed for them:
+
+1. **Shared data-source vtable copy.** Upstream keeps one static `g_ds_vmt` plus one
+   `g_orig_size`/`g_orig_at`. If the main and "more" menus reload with data sources of different
+   classes, wrapping the second one refills the shared copy. The first data source then calls
+   the second class's methods. A related edge case: `patch_ds` on a data source that is already
+   wrapped would copy `wrap_size` into `g_orig_size`, so the call would recurse into itself. On
+   G3 this was avoided with one vtable copy per class (`wrap_ds_g3`).
+2. **Row counted before it exists.** `wrap_size` returns `+1` as soon as the data source is
+   wrapped, while `wrap_at(0)` falls back to the first stock row until `prepare_item` succeeds.
+   If item preparation fails, row 0 therefore appears twice. On G3 the row is counted only after
+   `g_item_ready`.
+
+Two more points are documented G3 facts that may or may not apply to N3's EW 9.30 runtime:
+
+- On G3, `CoreVerticalList_OnSetNoOfItems(menu, 0)` is type confusion. Whether N3's sidebar
+  object is a `CoreVerticalList` is unknown.
+- On G3 the GC writes `obj+8` of a slot's object while marking (`&g_action_id` on N3).
