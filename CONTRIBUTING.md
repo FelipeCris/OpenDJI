@@ -160,3 +160,35 @@ AI agents are welcome contributors under the same rules, plus:
      (status, sources, remaining deliverables, rules) so a human or another tool can pick it up. Do not
      retry the same content reworded.
 5. **Disclose AI assistance** in the PR description or a `Co-Authored-By` trailer.
+
+## 9. Device Scope (N3, G3 and Shared Code)
+
+OpenDJI covers several goggles (`ZV300` N3, `ZV902` G3) and firmware builds. Contributors usually own
+only some of them. This section keeps shared code honest about what each change was verified on.
+
+1. **Change behavior only on devices and firmware you can verify.** Verifying means having the stock
+   binary at least, and ideally the hardware too. On every other target, keep runtime behavior
+   identical to `main`, and include a test that encodes that behavior when the code is shared.
+2. **Report suspected issues on other devices as text, not code.** Add a "Notes for `<device>`
+   maintainers (unverified)" section to the finding or PR, or open an issue. Someone who owns that
+   device can confirm and fix it.
+3. **One `main`, no long-lived device branches.** Per-device branches drift apart, and every shared
+   fix then has to be ported by hand. Device differences live inside `main` as:
+   - **data, not forks:** per-target tables (symbols, offsets, sizes, slot maps) keyed by device +
+     firmware build (e.g. `n3_0900`, `g3_1400`, `g3_1600`), next to the component that uses them or
+     in a `targets/` sub-folder;
+   - **selected by exact identity:** a build flag for bare-metal images (`-DTARGET_G3_1400`), runtime
+     detection on Linux/Android (`ro.product.device` + `ro.build.version.incremental`, plus a library
+     build ID when patching it). Unknown targets fail closed;
+   - **device-exclusive files** carrying a device prefix or living in a device sub-folder
+     (`tools/root/n3_auto_root.sh`, `g3_*`).
+4. **Shared behavior with small per-device differences** stays in the shared file. Only the
+   difference goes into the per-target table or into a clearly gated branch of the code, never into
+   a copy of the whole file.
+5. **Scope every claim and every change.**
+   - Docs: state device + firmware for each claim (§1.5). Do not rewrite a shared N3 + G3 statement
+     from one device's evidence; add a device-scoped note next to it instead.
+   - `FINDINGS_LOG.md`: start entries with `[N3]`, `[G3]` or `[N3+G3]`.
+   - Commit scope: name the device when it applies (`feat(menu-inject,g3): …`).
+   - PR title: say which devices it touches and which ones were verified.
+
