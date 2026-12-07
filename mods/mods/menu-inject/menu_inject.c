@@ -146,16 +146,6 @@ static void sys_mkdir(const char *p){(void)p;}
 
 static int s_len(const char *s) { int n = 0; while (s && s[n]) n++; return n; }
 
-static int s_contains(const char *hay, const char *needle)
-{
-    for (int i = 0; hay[i]; i++) {
-        int j = 0;
-        while (needle[j] && hay[i + j] == needle[j]) j++;
-        if (!needle[j]) return 1;
-    }
-    return 0;
-}
-
 static void m_copy(void *dst, const void *src, long n)
 {
     char *d = (char *)dst;

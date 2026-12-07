@@ -205,8 +205,8 @@ static void test_n3_legacy(void)
     assert(odji_menu_test_prepare(&ds) == 1);
     unsigned long *d = (unsigned long *)odji_menu_test_item();
     assert(d[0] == (unsigned long)item_vmt);      /* template = row 0 */
-    assert(d[16] == (unsigned long)"ODJI");
-    assert(d[17] == (unsigned long)"Mods");
+    assert(strcmp((const char *)d[16], "ODJI") == 0);
+    assert(strcmp((const char *)d[17], "Mods") == 0);
     assert(d[5] == 0x1234);
     unsigned long *a = (unsigned long *)d[4];
     assert(a == odji_menu_test_action());
@@ -256,7 +256,7 @@ static void test_g3_strict(const char *prop)
     assert(a[5] == (unsigned long)odji_menu_test_action_fn());
     unsigned char *ab = (unsigned char *)a;
     for (int i = 48; i < 64; i++) assert(ab[i] == 0);
-    assert(d[16] == (unsigned long)"ODJI");
+    assert(strcmp((const char *)d[16], "ODJI") == 0);
 
     assert(odji_menu_test_wrap_size(&ds) == 5);
     assert(odji_menu_test_wrap_at(&ds, 0) == item);
