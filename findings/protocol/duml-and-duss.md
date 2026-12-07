@@ -67,5 +67,6 @@ Live mailboxes on `/proc/net/unix`: `@/duss/mb/0x0`, `0x1c00`–`0x1c07`, `0x1d0
 ## 4. USB Composition (`setup_usb.sh`) & AOA / GUI `0x53`
 
 - **External USB `2ca3:0020` (N3 & G3 stock PC mode):** `IF0` RNDIS control, `IF1` RNDIS data (`192.168.60.2`), `IF2` Mass Storage, **`IF4` vendor-bulk (`ff/43/01`, `EP 0x04` OUT / `0x85` IN — the DUML pipe)**.
-- **`setup_usb.sh` branching:** Controlled by kernel cmdline (`mp_state=production`, `secure_debug=0`) — `persist.sys.usb.config` is a factory default (`prop.default`), not the runtime carrier. The `/data/wifi_factory` check in the script is malformed and never true on G3 `1400`/`1600` (⚠️ static); full G3 composition map in [`g3-usb-gadget-input-camera.md`](../firmware/g3-usb-gadget-input-camera.md).
+- **`setup_usb.sh` branching:** Controlled by kernel cmdline (`mp_state=production`, `secure_debug=0`) and `/data/wifi_factory` — `persist.sys.usb.config` is a factory default (`prop.default`), not the runtime carrier.
+  - **G3 note (⚠️ static, fw `1400`/`1600` only; N3 not re-checked):** on G3 the `/data/wifi_factory` test is malformed (`[-f …`) and never true; full G3 composition map in [`g3-usb-gadget-input-camera.md`](../firmware/g3-usb-gadget-input-camera.md).
 - **AOA & GUI `0x53` (2026-11-04/05):** `cmd_set 0x53` exposes the 52-node GUI accessibility tree (`0x53/00` root read), and action requests return `0x00`, but state changes are ignored in unprivileged PC/AOA mode.
